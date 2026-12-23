@@ -1,0 +1,5 @@
+/target
+/.sakana-plugin-build-*
+/src/bindings.rs
+Cargo.lock
+/goal.wasm

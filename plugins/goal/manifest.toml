@@ -1,0 +1,36 @@
+name = "@zaalipro/goal"
+version = "0.1.0"
+description = "Adds /goal: keeps starting turns until an objective is met, checked by a separate model call."
+kind = "middleware.wasm_module"
+api_version = "1.0.0"
+source = "./goal.wasm"
+trust = "sandboxed-runtime"
+# Run after the modules that build the system prompt, so the goal ends it.
+priority = -200
+
+# A Rust guest needs the WASI environment interface to start; no file is read.
+[links]
+wasi = true
+
+[build]
+toolchain = "cargo-component"
+
+[contributes]
+hooks = ["turn.start", "turn.end", "turn.cancel", "model.before_call", "tool.before_execute", "tool.after_execute"]
+
+[permissions]
+middleware_actions = ["model.system.replace", "model.tool.inject", "model.short_circuit", "tool.short_circuit", "session.continue"]
+
+[parameters]
+# Turns a goal may use before it stops. The host stops at 50 in a row anyway
+# (SAKANA_AUTO_CONTINUATION_LIMIT).
+max_turns = 25
+# Check a "done" with a separate model call before accepting it.
+review = true
+
+[limits]
+# Covers the wait for the reviewer's answer.
+timeout_ms = 600000
+memory_mb = 32
+# The response carries the whole system prompt.
+max_output_bytes = 262144
