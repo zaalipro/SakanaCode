@@ -379,6 +379,9 @@ impl Runtime {
             Resumption::AlreadyHere => {
                 self.app.note("· Already on this session".to_string());
             }
+            Resumption::Switch(id) if !crate::sessions::session_exists(&self.cwd, &id) => {
+                self.app.note(format!("· session {id} no longer exists"));
+            }
             // Switching conversations REPLACES what is on screen, so wipe the
             // terminal the way `/clear` does and let the replay flush from a
             // clean top row. Without the wipe the two conversations run
@@ -622,7 +625,13 @@ pub(super) async fn run(
                 .await;
                 drop(picker_guard);
                 match picked? {
-                    session_picker::Picked::Session(id) => super::Resume::Session(id),
+                    session_picker::Picked::Session(id) => {
+                        anyhow::ensure!(
+                            crate::sessions::session_exists(&cwd, &id),
+                            "session {id} no longer exists"
+                        );
+                        super::Resume::Session(id)
+                    }
                     session_picker::Picked::Cancelled => super::Resume::Fresh,
                     session_picker::Picked::Quit => return Ok(()),
                 }

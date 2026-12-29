@@ -71,6 +71,14 @@ pub fn list_sessions(store: &SessionStore, cwd: &Path) -> Vec<SessionSummary> {
     sessions
 }
 
+/// Whether session `id` of `cwd` still has its transcript.
+///
+/// A list of sessions is read once, so one deleted since can still be picked,
+/// and opening it would start an empty session under its id.
+pub fn session_exists(cwd: &Path, id: &str) -> bool {
+    session_file_path(cwd, id).exists()
+}
+
 /// The most recently active session in `cwd` (`resume --last`).
 ///
 /// Whatever its state. A damaged newest session is reported by the caller,
@@ -316,6 +324,23 @@ mod tests {
         let mut lines = vec![message("system", "you are sakanacode")];
         lines.extend(turns.iter().map(|(role, text)| message_at(ts, role, text)));
         fixture::write(cwd, id, &lines);
+    }
+
+    #[test]
+    fn a_session_deleted_after_it_was_listed_no_longer_exists() {
+        let cwd = tmp_dir("gone");
+        let (gone, kept) = ("0000000001000-aaaaaaaa", "0000000002000-bbbbbbbb");
+        for id in [gone, kept] {
+            seed_session(&cwd, id, &[("user", "one")]);
+        }
+        assert_eq!(list_sessions(&store_in(&cwd), &cwd).len(), 2);
+
+        transcript::remove_session_files(&cwd, gone).unwrap();
+
+        assert!(!session_exists(&cwd, gone));
+        assert!(session_exists(&cwd, kept));
+
+        let _ = std::fs::remove_dir_all(&cwd);
     }
 
     /// The listing carries what a picker row needs — title from the first
